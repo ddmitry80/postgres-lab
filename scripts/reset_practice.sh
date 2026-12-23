@@ -7,8 +7,9 @@ export MSYS_NO_PATHCONV=1
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/.." && pwd)"
+cd -- "${repo_dir}"
 
-docker compose -f "${repo_dir}/docker-compose.yml" --project-directory "${repo_dir}" up -d --wait
+docker compose up -d --wait
 
 bash "${script_dir}/psql.sh" postgres --no-psqlrc -v ON_ERROR_STOP=1 \
     -c "DROP DATABASE IF EXISTS practice WITH (FORCE);" \

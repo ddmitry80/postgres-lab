@@ -60,4 +60,4 @@ INSERT INTO s3_api_logs (
 
 ---
 
-[<- 02-03](02-03-marketplace-net-gmv-and-losses.md) | [Оглавление модуля](README.md) | [02-05 ->](02-05-loan-application-entry-funnel.md)
+[<- 02-03](02-03-marketplace-net-gmv-and-losses.md) | [Оглавление модуля](README.md) | [02-05 ->](02-05-loan-application-entry-funnel.md) | [По слоям: 03-01 ->](../03-window-ranking-and-dedup/03-01-cdc-live-products-snapshot.md)

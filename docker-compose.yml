@@ -1,8 +1,9 @@
 services:
   db:
     image: postgres:17
-    cpus: ${PG_CPUS:-1.0}
+    cpus: ${PG_CPUS:-2.0}
     mem_limit: ${PG_MEM_LIMIT:-1g}
+    shm_size: ${PG_SHM_SIZE:-256m}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}

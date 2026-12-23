@@ -34,7 +34,8 @@ INSERT INTO checkout_receipts (
     (9,  'Perm',        'card', 1500),
     (10, 'Samara',      'sbp',  1800),
     (11, 'Samara',      'sbp',  1200),
-    (12, 'Samara',      'bnpl', 1000);
+    (12, 'Samara',      'bnpl', 1000),
+    (13, 'Ufa',         'card',    0);
 ```
 
 **Ожидаемый результат:**
@@ -46,6 +47,7 @@ INSERT INTO checkout_receipts (
  Novosibirsk |     4000 |    2000 |        0 |      6000 |          33.3
  Perm        |     4000 |       0 |        0 |      4000 |           0.0
  Samara      |        0 |    3000 |     1000 |      4000 |          75.0
+ Ufa         |        0 |       0 |        0 |         0 |          NULL
 ```
 
 ---

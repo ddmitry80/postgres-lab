@@ -41,8 +41,8 @@ INSERT INTO supply_invoices (invoice_id, vendor_name) VALUES
     (504, 'KabelOpt');
 
 INSERT INTO supply_items (item_id, invoice_id, qty, unit_cost) VALUES
-    (1, 501, 10,  1200),
-    (2, 501, 5,   1600),
+    (1, 501, 10,  1000),
+    (2, 501, 5,   2000),
     (3, 502, 4,   2500),
     (4, 502, 6,   500),
     (5, 503, 100, 90),
@@ -52,8 +52,8 @@ INSERT INTO supply_payments (
     payment_id, invoice_id, amount, pay_status
 ) VALUES
     (10, 501, 20000, 'paid'),
-    (11, 502, 5000,  'paid'),
-    (12, 502, 3000,  'paid'),
+    (11, 502, 4000,  'paid'),
+    (12, 502, 4000,  'paid'),
     (13, 502, 5000,  'failed'),
     (14, 504, 5000,  'paid'),
     (15, 504, 4500,  'paid');

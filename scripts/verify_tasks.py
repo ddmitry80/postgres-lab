@@ -5,13 +5,14 @@
 Режимы:
 1. В ветке main (или с флагом --ddl-only, когда папка project/solutions отсутствует):
    - проверяет все .md файлы репозитория на отсутствие машинной типографики и штампов;
-   - проверяет структуру карточек practice/<модуль>/<код>-*.md, наличие
-     DROP TABLE IF EXISTS ... CASCADE и ширину строк SQL <= 82 символов;
-   - выполняет DDL + INSERT каждой карточки в контейнере PostgreSQL 17 внутри
-     изолированной схемы с ROLLBACK.
+   - проверяет структуру карточек practice/<модуль>/<код>-*.md, отсутствие дублей кодов,
+     наличие DROP TABLE IF EXISTS ... CASCADE и ширину строк SQL <= 82 символов;
+   - дважды подряд выполняет DDL + INSERT каждой карточки в контейнере PostgreSQL 17
+     внутри изолированной схемы с ROLLBACK (гарантия полной идемпотентности DROP TABLE).
 2. В ветке maintainer (или при передаче --solutions-dir с файлами solutions_*.sql):
-   - дополнительно выполняет эталонный SQL-запрос к каждой задаче и сверяет вывод
-     psql с блоком "Ожидаемый результат" (а с флагом --update обновляет его).
+   - проверяет полное совпадение множества кодов карточек и эталонных решений;
+   - выполняет эталонный SQL-запрос к каждой задаче и сверяет вывод psql с блоком
+     "Ожидаемый результат" (а с флагом --update обновляет его).
 """
 
 from __future__ import annotations
@@ -94,6 +95,7 @@ def run_in_postgres(
     query_sql: str | None,
     schema_name: str,
 ) -> str:
+    # Выполняем ddl_sql дважды подряд, чтобы гарантировать идемпотентность DROP TABLE IF EXISTS
     parts = [
         "\\set ON_ERROR_STOP on",
         "\\set QUIET on",
@@ -102,9 +104,11 @@ def run_in_postgres(
         "\\pset format aligned",
         "\\pset linestyle ascii",
         "BEGIN;",
+        "SET LOCAL lock_timeout = '5s';",
         "SET LOCAL client_min_messages TO warning;",
         f"CREATE SCHEMA {schema_name};",
         f"SET LOCAL search_path TO {schema_name};",
+        ddl_sql,
         ddl_sql,
     ]
     if query_sql is not None:
@@ -151,8 +155,15 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_dir: Path = args.repo_dir.resolve()
-    sol_dir = args.solutions_dir or (repo_dir / "project" / "solutions")
-    use_solutions = (not args.ddl_only) and sol_dir.is_dir() and any(sol_dir.glob("solutions_*.sql"))
+    if args.solutions_dir is not None:
+        sol_dir = args.solutions_dir.resolve()
+        if not sol_dir.is_dir() or not any(sol_dir.glob("solutions_*.sql")):
+            print(f"Ошибка: в указанном --solutions-dir ({sol_dir}) не найдены файлы solutions_*.sql.", file=sys.stderr)
+            return 2
+        use_solutions = not args.ddl_only
+    else:
+        sol_dir = repo_dir / "project" / "solutions"
+        use_solutions = (not args.ddl_only) and sol_dir.is_dir() and any(sol_dir.glob("solutions_*.sql"))
 
     if args.update and not use_solutions:
         print("Флаг --update требует наличия папки с эталонными решениями (--solutions-dir).", file=sys.stderr)
@@ -161,7 +172,6 @@ def main() -> int:
     solutions = load_all_solutions(sol_dir) if use_solutions else {}
     errors: list[str] = []
 
-    # 1. Проверка всех авторских .md файлов (исключая личные my_progress.md)
     md_files = sorted(
         p for p in repo_dir.rglob("*.md")
         if ".git" not in p.parts and p.name != "my_progress.md"
@@ -170,7 +180,6 @@ def main() -> int:
         rel = str(md_file.relative_to(repo_dir))
         errors.extend(check_text_hygiene(md_file.read_text(encoding="utf-8"), rel))
 
-    # 2. Поиск и проверка всех карточек задач practice/<модуль>/<XX-YY-*.md>
     card_files = sorted(
         p for p in (repo_dir / "practice").glob("*/*.md")
         if p.name != "README.md"
@@ -178,6 +187,7 @@ def main() -> int:
     if not card_files:
         errors.append("Не найдено ни одной карточки задачи в practice/*/*.md")
 
+    seen_ids: dict[str, str] = {}
     pid = os.getpid()
     for card_path in card_files:
         rel = str(card_path.relative_to(repo_dir))
@@ -188,6 +198,11 @@ def main() -> int:
             errors.append(f"{rel}: отсутствует заголовок вида '# XX-YY. Название'")
             continue
         task_id = m_head.group(1)
+        if task_id in seen_ids:
+            errors.append(f"{rel}: дублируется код задачи {task_id} (уже есть в {seen_ids[task_id]})")
+            continue
+        seen_ids[task_id] = rel
+
         if not card_path.name.startswith(f"{task_id}-"):
             errors.append(f"{rel}: имя файла должно начинаться с '{task_id}-'")
 
@@ -240,13 +255,18 @@ def main() -> int:
                     f"--- В файле ---\n{current_table}\n--- PostgreSQL ---\n{actual_table}"
                 )
 
+    if use_solutions:
+        orphan_sols = sorted(set(solutions.keys()) - set(seen_ids.keys()))
+        if orphan_sols:
+            errors.append(f"В {sol_dir} есть решения без карточек: {', '.join(orphan_sols)}")
+
     if errors:
         print(f"FAIL: найдено замечаний: {len(errors)}", file=sys.stderr)
         for e in errors:
             print(f"  - {e}", file=sys.stderr)
         return 1
 
-    mode_str = "текст + DDL + эталонные SQL-решения" if use_solutions else "текст + DDL (без эталонных решений)"
+    mode_str = "текст + двойной DDL + эталонные SQL-решения" if use_solutions else "текст + двойной DDL (без эталонных решений)"
     print(f"OK: проверено файлов Markdown: {len(md_files)}, карточек задач: {len(card_files)} ({mode_str}).")
     return 0
 

@@ -1,2 +1,12 @@
 .env
 data/bookings/
+
+# Служебные файлы ОС, редакторов и клиентов БД (чтобы не попадали в форк при git add)
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.dbeaver/
+.opencode/
+__pycache__/
+*.pyc

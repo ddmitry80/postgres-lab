@@ -38,7 +38,8 @@ INSERT INTO ad_campaigns (campaign_id, channel, planned_budget) VALUES
     (103, 'social',   40000),
     (104, 'social',   20000),
     (105, 'telegram', 25000),
-    (106, 'video',    35000);
+    (106, 'video',    35000),
+    (107, 'search',   30000);
 
 INSERT INTO ad_daily_spend (campaign_id, spend_date, spent_amount) VALUES
     (101, '2026-11-01', 12000),
@@ -56,7 +57,7 @@ INSERT INTO ad_daily_spend (campaign_id, spend_date, spent_amount) VALUES
 ```text
  channel  | campaigns_cnt | planned_total | spent_total | budget_left
 ----------+---------------+---------------+-------------+-------------
- search   |             2 |         80000 |       38000 |       42000
+ search   |             3 |        110000 |       38000 |       72000
  social   |             2 |         60000 |       55000 |        5000
  video    |             1 |         35000 |       39000 |       -4000
  telegram |             1 |         25000 |           0 |       25000
@@ -64,4 +65,4 @@ INSERT INTO ad_daily_spend (campaign_id, spend_date, spent_amount) VALUES
 
 ---
 
-[<- 01-03](01-03-promo-sync-mismatches.md) | [Оглавление модуля](README.md) | [01-05 ->](01-05-invoice-items-and-tranches.md)
+[<- 01-03](01-03-promo-sync-mismatches.md) | [Оглавление модуля](README.md) | [01-05 ->](01-05-invoice-items-and-tranches.md) | [По слоям: 02-01 ->](../02-conditional-aggregation-and-cohorts/02-01-nightly-pipeline-reliability.md)

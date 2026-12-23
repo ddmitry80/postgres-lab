@@ -48,14 +48,14 @@ INSERT INTO sku_catalog (sku_id, sku_name) VALUES
 INSERT INTO inbound_receipts (receipt_id, sku_id, qty) VALUES
     (1, 101, 30),
     (2, 101, 20),
-    (3, 102, 25),
-    (4, 102, 15),
+    (3, 102, 20),
+    (4, 102, 20),
     (5, 103, 15),
     (6, 104, 20);
 
 INSERT INTO outbound_picks (pick_id, sku_id, qty, pick_status) VALUES
-    (10, 101, 12, 'picked'),
-    (11, 101, 8,  'picked'),
+    (10, 101, 10, 'picked'),
+    (11, 101, 10, 'picked'),
     (12, 102, 10, 'picked'),
     (13, 102, 8,  'cancelled'),
     (14, 104, 6,  'picked');

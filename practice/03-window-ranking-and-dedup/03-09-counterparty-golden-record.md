@@ -35,6 +35,8 @@ VALUES
      '770101001', NULL,                '2026-03-01 10:00:00'),
     (2,  '7701234567',   'OOO Vector',
      '770201001', 'info@vector.ru',    '2026-03-05 14:30:00'),
+    (11, '7701234567',   'OOO Vector',
+     '770101001', 'hq@vector.ru',      '2026-03-08 12:00:00'),
     (3,  '7701234567',   'OOO Vector Tech',
      NULL,        'b2b@vector.ru',     '2026-03-10 09:15:00'),
     (4,  '540112233445', 'IP Orlov P.S.',
@@ -61,7 +63,7 @@ VALUES
  1655009988   | OOO KamaLogistic  | 165501001 | NULL              | 2026-03-09 17:05:00
  540112233445 | IP Orlov Pavel    | NULL      | orlov@biz.example | 2026-03-12 16:40:00
  6658001122   | AO UralStal Group | 667101001 | sale@ural.example | 2026-03-08 18:00:00
- 7701234567   | OOO Vector Tech   | 770201001 | b2b@vector.ru     | 2026-03-10 09:15:00
+ 7701234567   | OOO Vector Tech   | 770101001 | b2b@vector.ru     | 2026-03-10 09:15:00
 ```
 
 ---

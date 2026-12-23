@@ -22,7 +22,7 @@ help:
 	@echo "Демобаза авиаперелетов bookings (для курсов DEV1 и QPT):"
 	@echo "  make bookings-download [SIZE=small|medium|big] - скачать дамп Postgres Pro"
 	@echo "  make bookings-load             - загрузить скачанный дамп в БД demo (не трогает dwh и practice)"
-	@echo "  make bookings-drop             - очистить БД demo после курса, освободив место на диске"
+	@echo "  make bookings-drop             - очистить БД demo и удалить дамп с диска"
 	@echo ""
 	@echo "Проверка и сброс:"
 	@echo "  make reset-practice            - пересоздать пустую БД practice (не трогает demo и dwh)"
@@ -54,7 +54,7 @@ psql-dwh:
 	bash ./scripts/psql.sh dwh
 
 bookings-download:
-	SIZE="$(SIZE)" bash ./scripts/download_bookings.sh
+	bash ./scripts/download_bookings.sh "$(SIZE)"
 
 bookings-load: up
 	bash ./scripts/load_bookings.sh
@@ -63,11 +63,7 @@ bookings-drop: up
 	bash ./scripts/load_bookings.sh --drop
 
 reset-practice: up
-	@bash ./scripts/psql.sh postgres -v ON_ERROR_STOP=1 \
-		-c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'practice' AND pid <> pg_backend_pid();" \
-		-c "DROP DATABASE IF EXISTS practice;" \
-		-c "CREATE DATABASE practice;" >/dev/null
-	@echo "БД practice пересоздана пустой."
+	bash ./scripts/reset_practice.sh
 
 verify: up
 	python3 ./scripts/verify_tasks.py

@@ -2,19 +2,19 @@
 set -euo pipefail
 
 # Скачивание классической демобазы bookings от Postgres Pro (small | medium | big).
-# Пример:
-#   SIZE=small ./scripts/download_bookings.sh
-#   SIZE=big   ./scripts/download_bookings.sh
+# Примеры:
+#   bash ./scripts/download_bookings.sh small
+#   SIZE=big bash ./scripts/download_bookings.sh
 
-size="${SIZE:-${1:-small}}"
+size="${1:-${SIZE:-small}}"
 
 case "${size}" in
     small|medium|big) ;;
     *)
-        echo "Неизвестный размер SIZE='${size}'. Допустимые значения: small, medium, big." >&2
-        echo "  small  - ~22 МБ архив (~100 МБ в БД, 1 месяц рейсов): быстрый старт и DEV1" >&2
-        echo "  medium - ~140 МБ архив (~700 МБ в БД, 3 месяца рейсов): средняя нагрузка" >&2
-        echo "  big    - ~480 МБ архив (~2.5 ГБ в БД, 1 год рейсов): анализ планов в курсе QPT" >&2
+        echo "Неизвестный размер '${size}'. Допустимые значения: small, medium, big." >&2
+        echo "  small  - ~22 МБ архив (~300 МБ в БД, 1 месяц рейсов): быстрый старт и DEV1" >&2
+        echo "  medium - ~62 МБ архив (~700 МБ в БД, 3 месяца рейсов): средняя нагрузка" >&2
+        echo "  big    - ~232 МБ архив (~2.5 ГБ в БД, 1 год рейсов): анализ планов в курсе QPT" >&2
         exit 1
         ;;
 esac
@@ -48,8 +48,8 @@ echo "Распаковываю ${archive_name} ..."
 unzip -q "${tmp_dir}/${archive_name}" -d "${tmp_dir}"
 
 sql_files=("${tmp_dir}"/demo-*.sql)
-if [ ! -e "${sql_files[0]}" ]; then
-    echo "В архиве ${archive_name} не найден SQL-дамп demo-*.sql." >&2
+if [ ! -e "${sql_files[0]}" ] || [ ! -s "${sql_files[0]}" ]; then
+    echo "В архиве ${archive_name} не найден непустой SQL-дамп demo-*.sql." >&2
     exit 1
 fi
 
@@ -57,4 +57,6 @@ mv "${sql_files[0]}" "${target_dir}/bookings.sql"
 printf '%s\n' "${size}" > "${target_dir}/current_size.txt"
 
 echo "Готово: дамп (${size}) сохранен в data/bookings/bookings.sql."
-echo "Чтобы загрузить его в БД demo, выполните: make bookings-load"
+echo "Чтобы загрузить его в БД demo, выполните:"
+echo "  make bookings-load              (Linux / macOS / WSL2)"
+echo "  bash ./scripts/load_bookings.sh (Git Bash без make)"

@@ -49,8 +49,8 @@ INSERT INTO gateway_charges (
     (102, 2, 1500, 'capture'),
     (103, 2, 400,  'refund'),
     (104, 3, 1200, 'declined'),
-    (105, 4, 600,  'capture'),
-    (106, 4, 400,  'capture'),
+    (105, 4, 500,  'capture'),
+    (106, 4, 500,  'capture'),
     (107, 4, 400,  'declined'),
     (108, 5, 500,  'capture');
 

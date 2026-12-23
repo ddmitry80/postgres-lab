@@ -67,4 +67,4 @@ INSERT INTO b2b_contracts (
 
 ---
 
-[<- 01-07](01-07-linehaul-hub-layovers.md) | [Оглавление модуля](README.md) | [01-09 ->](01-09-marts-mandatory-dq-checks.md)
+[<- 01-07](01-07-linehaul-hub-layovers.md) | [Оглавление модуля](README.md) | [01-09 ->](01-09-marts-mandatory-dq-checks.md) | [По слоям: 02-05 ->](../02-conditional-aggregation-and-cohorts/02-05-loan-application-entry-funnel.md)

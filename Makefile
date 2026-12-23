@@ -4,7 +4,7 @@ SIZE ?= small
 
 .DEFAULT_GOAL := help
 .PHONY: help up down ps logs psql psql-practice psql-demo psql-dwh \
-	bookings-download bookings-load bookings-drop reset-practice clean
+	bookings-download bookings-load bookings-drop reset-practice verify clean
 
 help:
 	@echo "Управление стендом postgres-lab (порт по умолчанию: 127.0.0.1:5434)"
@@ -24,8 +24,9 @@ help:
 	@echo "  make bookings-load             - загрузить скачанный дамп в БД demo (не трогает dwh и practice)"
 	@echo "  make bookings-drop             - очистить БД demo после курса, освободив место на диске"
 	@echo ""
-	@echo "Сброс:"
+	@echo "Проверка и сброс:"
 	@echo "  make reset-practice            - пересоздать пустую БД practice (не трогает demo и dwh)"
+	@echo "  make verify                    - проверить карточки задач и документацию"
 	@echo "  make clean                     - остановить контейнер и УДАЛИТЬ том со всеми тремя БД"
 
 up:
@@ -56,26 +57,10 @@ bookings-download:
 	SIZE="$(SIZE)" bash ./scripts/download_bookings.sh
 
 bookings-load: up
-	@if [ ! -f data/bookings/bookings.sql ]; then \
-		echo "Дамп data/bookings/bookings.sql не найден. Сначала выполните: make bookings-download SIZE=$(SIZE)" >&2; \
-		exit 1; \
-	fi
-	@echo "Закрываю активные сессии к БД demo и готовлю ее к перезаливке..."
-	@bash ./scripts/psql.sh postgres -v ON_ERROR_STOP=1 \
-		-c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'demo' AND pid <> pg_backend_pid();" \
-		-c "DROP DATABASE IF EXISTS demo;" \
-		-c "CREATE DATABASE demo;" >/dev/null
-	@echo "Загружаю data/bookings/bookings.sql в БД demo (для big это займет пару минут)..."
-	@bash ./scripts/psql.sh postgres -v ON_ERROR_STOP=1 < data/bookings/bookings.sql >/dev/null
-	@echo "Проверка загрузки (число рейсов в bookings.flights):"
-	@bash ./scripts/psql.sh demo -c "SELECT COUNT(*) AS flights_count FROM bookings.flights;"
+	bash ./scripts/load_bookings.sh
 
 bookings-drop: up
-	@bash ./scripts/psql.sh postgres -v ON_ERROR_STOP=1 \
-		-c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'demo' AND pid <> pg_backend_pid();" \
-		-c "DROP DATABASE IF EXISTS demo;" \
-		-c "CREATE DATABASE demo;" >/dev/null
-	@echo "БД demo очищена и пересоздана пустой (БД dwh и practice не затронуты)."
+	bash ./scripts/load_bookings.sh --drop
 
 reset-practice: up
 	@bash ./scripts/psql.sh postgres -v ON_ERROR_STOP=1 \
@@ -83,6 +68,9 @@ reset-practice: up
 		-c "DROP DATABASE IF EXISTS practice;" \
 		-c "CREATE DATABASE practice;" >/dev/null
 	@echo "БД practice пересоздана пустой."
+
+verify: up
+	python3 ./scripts/verify_tasks.py
 
 clean:
 	$(COMPOSE) down -v --remove-orphans

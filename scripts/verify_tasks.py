@@ -150,6 +150,7 @@ def main() -> int:
     parser.add_argument("--repo-dir", type=Path, default=repo_default)
     parser.add_argument("--solutions-dir", type=Path, default=None)
     parser.add_argument("--ddl-only", action="store_true", help="Проверить только текст и DDL+INSERT без эталонных запросов")
+    parser.add_argument("--no-db", action="store_true", help="Проверить только текст и структуру карточек без подключения к PostgreSQL")
     parser.add_argument("--update", action="store_true", help="Обновить блоки Ожидаемый результат из вывода psql")
     parser.add_argument("--max-sql-width", type=int, default=82)
     args = parser.parse_args()
@@ -165,8 +166,8 @@ def main() -> int:
         sol_dir = repo_dir / "project" / "solutions"
         use_solutions = (not args.ddl_only) and sol_dir.is_dir() and any(sol_dir.glob("solutions_*.sql"))
 
-    if args.update and not use_solutions:
-        print("Флаг --update требует наличия папки с эталонными решениями (--solutions-dir).", file=sys.stderr)
+    if args.update and (not use_solutions or args.no_db):
+        print("Флаг --update требует подключения к PostgreSQL и папки с эталонными решениями (--solutions-dir).", file=sys.stderr)
         return 2
 
     solutions = load_all_solutions(sol_dir) if use_solutions else {}
@@ -233,6 +234,9 @@ def main() -> int:
                 continue
             query_sql = solutions[task_id]
 
+        if args.no_db:
+            continue
+
         schema_name = f"_verify_{task_id.replace('-', '_')}_{pid}"
         try:
             actual_table = run_in_postgres(repo_dir, ddl_sql, query_sql, schema_name)
@@ -266,7 +270,12 @@ def main() -> int:
             print(f"  - {e}", file=sys.stderr)
         return 1
 
-    mode_str = "текст + двойной DDL + эталонные SQL-решения" if use_solutions else "текст + двойной DDL (без эталонных решений)"
+    if args.no_db:
+        mode_str = "только текст и структура карточек (--no-db)"
+    elif use_solutions:
+        mode_str = "текст + двойной DDL + эталонные SQL-решения"
+    else:
+        mode_str = "текст + двойной DDL (без эталонных решений)"
     print(f"OK: проверено файлов Markdown: {len(md_files)}, карточек задач: {len(card_files)} ({mode_str}).")
     return 0
 

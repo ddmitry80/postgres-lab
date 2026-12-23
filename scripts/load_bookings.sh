@@ -12,10 +12,11 @@ mode="${1:-load}"
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/.." && pwd)"
+cd -- "${repo_dir}"
 dump_file="${repo_dir}/data/bookings/bookings.sql"
 size_file="${repo_dir}/data/bookings/current_size.txt"
 
-docker compose -f "${repo_dir}/docker-compose.yml" --project-directory "${repo_dir}" up -d --wait
+docker compose up -d --wait
 
 case "${mode}" in
     load)

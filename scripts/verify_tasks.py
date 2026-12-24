@@ -175,7 +175,9 @@ def main() -> int:
 
     md_files = sorted(
         p for p in repo_dir.rglob("*.md")
-        if ".git" not in p.parts and p.name != "my_progress.md"
+        if not any(part.startswith(".") for part in p.relative_to(repo_dir).parts)
+        and p.relative_to(repo_dir).parts[0] != "solutions"
+        and p.name != "my_progress.md"
     )
     for md_file in md_files:
         rel = str(md_file.relative_to(repo_dir))

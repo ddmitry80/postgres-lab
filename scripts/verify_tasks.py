@@ -49,13 +49,17 @@ FORBIDDEN_PATTERNS = [
 ]
 
 EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\U00002600-\U000027BF]")
-CARD_HEADING_RE = re.compile(r"^# (\d{2}-\d{2})\.\s+(.+)$", re.MULTILINE)
+CARD_HEADING_RE = re.compile(r"^# ((?:\d{2}|qpt)-\d{2})\.\s+(.+)$", re.MULTILINE)
 SQL_BLOCK_RE = re.compile(r"```sql\n(.*?)\n```", re.DOTALL)
 RESULT_BLOCK_RE = re.compile(
     r"(\*\*Ожидаемый результат:\*\*\s*\n\n```text\n)(.*?)(\n```)",
     re.DOTALL,
 )
-SOLUTION_SPLIT_RE = re.compile(r"^--\s*TASK\s+(\d{2}-\d{2})\b[^\n]*$", re.MULTILINE)
+SOLUTION_SPLIT_RE = re.compile(r"^--\s*TASK\s+((?:\d{2}|qpt)-\d{2})\b[^\n]*$", re.MULTILINE)
+READONLY_FORBIDDEN_SQL_RE = re.compile(
+    r"\b(DROP|TRUNCATE|DELETE|UPDATE|INSERT|ALTER|CREATE)\b",
+    re.IGNORECASE,
+)
 FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 MD_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)")
@@ -131,11 +135,11 @@ def check_practice_navigation(repo_dir: Path, card_by_id: dict[str, Path]) -> li
                 if expected_next not in footer:
                     errors.append(f"{rel}: в нижней навигации ожидается '{expected_next}'")
 
-    # Проверка кольца горизонтальных слоев на карточках -04 и -08 для стандартных модулей из 12 задач
+    # Проверка кольца горизонтальных слоев на карточках -04 и -08 для номерных модулей из 12 задач
     layered_mods = [
         mod_num
         for mod_num, items in sorted(modules.items())
-        if [seq for seq, _, _ in items] == list(range(1, 13))
+        if mod_num.isdigit() and [seq for seq, _, _ in items] == list(range(1, 13))
     ]
     for idx, mod_num in enumerate(layered_mods):
         is_last = idx + 1 == len(layered_mods)
@@ -245,6 +249,79 @@ def run_in_postgres(
     return "\n".join(lines)
 
 
+def has_bookings_big(repo_dir: Path) -> bool:
+    proc = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(repo_dir / "docker-compose.yml"),
+            "--project-directory",
+            str(repo_dir),
+            "exec",
+            "-T",
+            "db",
+            "psql",
+            "-U",
+            "postgres",
+            "-d",
+            "demo",
+            "--no-psqlrc",
+            "-tAc",
+            "SELECT COUNT(*) FROM bookings.flights;",
+        ],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    return proc.returncode == 0 and proc.stdout.strip() == "214867"
+
+
+def run_in_demo_bookings(repo_dir: Path, sql_script: str) -> str:
+    parts = [
+        "\\set ON_ERROR_STOP on",
+        "\\set QUIET on",
+        "\\pset footer off",
+        "\\pset null 'NULL'",
+        "\\pset format aligned",
+        "\\pset linestyle ascii",
+        "BEGIN;",
+        "SET LOCAL lock_timeout = '30s';",
+        "SET LOCAL client_min_messages TO warning;",
+        "SET LOCAL search_path TO bookings, public;",
+        sql_script,
+        "ROLLBACK;",
+        "",
+    ]
+    proc = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(repo_dir / "docker-compose.yml"),
+            "--project-directory",
+            str(repo_dir),
+            "exec",
+            "-T",
+            "db",
+            "psql",
+            "-U",
+            "postgres",
+            "-d",
+            "demo",
+            "--no-psqlrc",
+        ],
+        input="\n".join(parts),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Ошибка PostgreSQL (demo):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+    lines = [line.rstrip() for line in proc.stdout.strip("\n").splitlines()]
+    return "\n".join(lines)
+
+
 def main() -> int:
     repo_default = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description="Проверка документации и задач postgres-lab")
@@ -252,6 +329,7 @@ def main() -> int:
     parser.add_argument("--solutions-dir", type=Path, default=None)
     parser.add_argument("--ddl-only", action="store_true", help="Проверить только текст и DDL+INSERT без эталонных запросов")
     parser.add_argument("--no-db", action="store_true", help="Проверить только текст и структуру карточек без подключения к PostgreSQL")
+    parser.add_argument("--require-bookings", action="store_true", help="Требовать загруженную демобазу bookings (SIZE=big) для карточек qpt-*")
     parser.add_argument("--update", action="store_true", help="Обновить блоки Ожидаемый результат из вывода psql")
     parser.add_argument("--max-sql-width", type=int, default=82)
     args = parser.parse_args()
@@ -296,15 +374,18 @@ def main() -> int:
     seen_ids: dict[str, str] = {}
     card_by_id: dict[str, Path] = {}
     pid = os.getpid()
+    demo_big_ready: bool | None = None
+    skipped_demo_cards = 0
     for card_path in card_files:
         rel = str(card_path.relative_to(repo_dir))
         text = card_path.read_text(encoding="utf-8")
 
         m_head = CARD_HEADING_RE.search(text)
         if not m_head:
-            errors.append(f"{rel}: отсутствует заголовок вида '# XX-YY. Название'")
+            errors.append(f"{rel}: отсутствует заголовок вида '# XX-YY. Название' или '# qpt-YY. Название'")
             continue
         task_id = m_head.group(1)
+        is_qpt = task_id.startswith("qpt-")
         if task_id in seen_ids:
             errors.append(f"{rel}: дублируется код задачи {task_id} (уже есть в {seen_ids[task_id]})")
             continue
@@ -320,7 +401,13 @@ def main() -> int:
             continue
         ddl_sql = sql_m.group(1)
 
-        if "DROP TABLE IF EXISTS" not in ddl_sql.upper() or "CASCADE" not in ddl_sql.upper():
+        if is_qpt:
+            m_forbid = READONLY_FORBIDDEN_SQL_RE.search(ddl_sql)
+            if m_forbid:
+                errors.append(
+                    f"{rel}: SQL-блок карточки qpt-* должен содержать только исходный SELECT (найдено '{m_forbid.group(1)}')"
+                )
+        elif "DROP TABLE IF EXISTS" not in ddl_sql.upper() or "CASCADE" not in ddl_sql.upper():
             errors.append(f"{rel}: SQL-блок должен содержать DROP TABLE IF EXISTS ... CASCADE")
 
         for ln, sql_line in enumerate(ddl_sql.splitlines(), start=1):
@@ -344,16 +431,46 @@ def main() -> int:
         if args.no_db:
             continue
 
-        schema_name = f"_verify_{task_id.replace('-', '_')}_{pid}"
-        try:
-            actual_table = run_in_postgres(repo_dir, ddl_sql, query_sql, schema_name)
-        except RuntimeError as exc:
-            errors.append(f"{rel}: {exc}")
-            continue
+        if is_qpt:
+            if demo_big_ready is None:
+                demo_big_ready = has_bookings_big(repo_dir)
+            if not demo_big_ready:
+                if args.require_bookings or args.update:
+                    errors.append(
+                        f"{rel}: в БД demo не загружена база bookings (SIZE=big), необходимая для проверки qpt-*"
+                    )
+                else:
+                    skipped_demo_cards += 1
+                continue
+            try:
+                baseline_table = run_in_demo_bookings(repo_dir, ddl_sql)
+                actual_table = (
+                    run_in_demo_bookings(repo_dir, query_sql)
+                    if query_sql is not None
+                    else baseline_table
+                )
+            except RuntimeError as exc:
+                errors.append(f"{rel}: {exc}")
+                continue
+            if query_sql is not None and baseline_table != actual_table:
+                errors.append(
+                    f"{rel}: вывод исходного запроса карточки расходится с выводом эталонного решения.\n"
+                    f"--- Исходный запрос ---\n{baseline_table}\n--- Эталон ---\n{actual_table}"
+                )
+                continue
+            should_compare_result = True
+        else:
+            schema_name = f"_verify_{task_id.replace('-', '_')}_{pid}"
+            try:
+                actual_table = run_in_postgres(repo_dir, ddl_sql, query_sql, schema_name)
+            except RuntimeError as exc:
+                errors.append(f"{rel}: {exc}")
+                continue
+            should_compare_result = query_sql is not None
 
-        if query_sql is not None:
+        if should_compare_result:
             if len(actual_table.splitlines()) < 3:
-                errors.append(f"{rel}: эталонный запрос вернул пустой результат")
+                errors.append(f"{rel}: запрос вернул пустой результат")
                 continue
             current_table = "\n".join(line.rstrip() for line in res_m.group(2).splitlines())
             if args.update:
@@ -386,7 +503,8 @@ def main() -> int:
         mode_str = "текст + двойной DDL + эталонные SQL-решения"
     else:
         mode_str = "текст + двойной DDL (без эталонных решений)"
-    print(f"OK: проверено файлов Markdown: {len(md_files)}, карточек задач: {len(card_files)} ({mode_str}).")
+    skip_note = f", пропущено без demo big: {skipped_demo_cards}" if skipped_demo_cards else ""
+    print(f"OK: проверено файлов Markdown: {len(md_files)}, карточек задач: {len(card_files)} ({mode_str}{skip_note}).")
     return 0
 
 

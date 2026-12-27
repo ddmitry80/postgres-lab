@@ -144,7 +144,7 @@ make bookings-download SIZE=small && make bookings-load
 bash ./scripts/download_bookings.sh small && bash ./scripts/load_bookings.sh
 ```
 
-Перед курсом `QPT` аналогично скачайте и залейте `big` (лимиты `2 CPU / 1 GB RAM / 256 MB shm` уже настроены в `docker-compose.yml` под лабораторные работы по индексам и параллельным планам). После завершения `QPT` очистить базу `demo` и удалить распакованный дамп с диска можно одной командой:
+Перед курсом `QPT` аналогично скачайте и залейте `big` (лимиты `2 CPU / 1 GB RAM / 256 MB shm` уже настроены в `docker-compose.yml` под лабораторные работы по индексам и параллельным планам). Для закрепления курса `QPT` перед собеседованием прорешайте на этой же базе `big` выпускной практикум [`practice/qpt-explain-on-bookings/`](practice/qpt-explain-on-bookings/README.md) (`qpt-01` .. `qpt-12`). После завершения `QPT` и практикума очистить базу `demo` и удалить распакованный дамп с диска можно одной командой:
 
 ```bash
 # Через make:

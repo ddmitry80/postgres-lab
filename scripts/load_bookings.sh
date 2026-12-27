@@ -36,6 +36,8 @@ case "${mode}" in
             printf '%s\n' "SELECT 'CREATE DATABASE demo' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'demo')\\gexec"
             cat "${dump_file}"
         } | bash "${script_dir}/psql.sh" postgres --no-psqlrc -v ON_ERROR_STOP=1 >/dev/null
+        echo "Обновляю карту видимости страниц и статистику планировщика (VACUUM ANALYZE)..."
+        bash "${script_dir}/psql.sh" demo --no-psqlrc -v ON_ERROR_STOP=1 -c "VACUUM ANALYZE;" >/dev/null
         echo "Проверка загрузки (число рейсов в bookings.flights):"
         bash "${script_dir}/psql.sh" demo -c "SELECT COUNT(*) AS flights_count FROM bookings.flights;"
         ;;

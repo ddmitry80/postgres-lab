@@ -56,4 +56,4 @@ VALUES
 
 ---
 
-[<- 03-03](03-03-first-paid-channel-warmup.md) | [Оглавление модуля](README.md) | [03-05 ->](03-05-meter-readings-source-priority.md) | [По слоям: 01-05 ->](../01-joins-grain-and-nulls/01-05-invoice-items-and-tranches.md)
+[<- 03-03](03-03-first-paid-channel-warmup.md) | [Оглавление модуля](README.md) | [03-05 ->](03-05-meter-readings-source-priority.md) | [По слоям: 04-01 ->](../04-window-dynamics-and-frames/04-01-table-growth-spikes.md)

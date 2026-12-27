@@ -57,4 +57,4 @@ VALUES
 
 ---
 
-[<- 03-07](03-07-primary-and-backup-suppliers.md) | [Оглавление модуля](README.md) | [03-09 ->](03-09-counterparty-golden-record.md) | [По слоям: 01-09 ->](../01-joins-grain-and-nulls/01-09-marts-mandatory-dq-checks.md)
+[<- 03-07](03-07-primary-and-backup-suppliers.md) | [Оглавление модуля](README.md) | [03-09 ->](03-09-counterparty-golden-record.md) | [По слоям: 04-05 ->](../04-window-dynamics-and-frames/04-05-antifraud-rolling-24h-velocity.md)

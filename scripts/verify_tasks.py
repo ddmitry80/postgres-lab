@@ -4,8 +4,10 @@
 
 Режимы:
 1. В ветке main (или с флагом --ddl-only, когда папка project/solutions отсутствует):
-   - проверяет все .md файлы репозитория на отсутствие машинной типографики и штампов;
-   - проверяет структуру карточек practice/<модуль>/<код>-*.md, отсутствие дублей кодов,
+   - проверяет все .md файлы репозитория на отсутствие машинной типографики, штампов
+     и битых локальных Markdown-ссылок;
+   - проверяет структуру карточек practice/<модуль>/<код>-*.md, оглавления модулей,
+     цепочку переходов (включая горизонтальные слои на -04 и -08), отсутствие дублей кодов,
      наличие DROP TABLE IF EXISTS ... CASCADE и ширину строк SQL <= 82 символов;
    - дважды подряд выполняет DDL + INSERT каждой карточки в контейнере PostgreSQL 17
      внутри изолированной схемы с ROLLBACK (гарантия полной идемпотентности DROP TABLE).
@@ -54,6 +56,105 @@ RESULT_BLOCK_RE = re.compile(
     re.DOTALL,
 )
 SOLUTION_SPLIT_RE = re.compile(r"^--\s*TASK\s+(\d{2}-\d{2})\b[^\n]*$", re.MULTILINE)
+FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+MD_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)")
+
+
+def strip_code_spans(text: str) -> str:
+    def _blank_newlines(match: re.Match[str]) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    without_fences = FENCED_CODE_RE.sub(_blank_newlines, text)
+    return INLINE_CODE_RE.sub("", without_fences)
+
+
+def check_markdown_links(md_path: Path, text: str, repo_dir: Path, label: str) -> list[str]:
+    errors: list[str] = []
+    clean_text = strip_code_spans(text)
+    for line_no, line in enumerate(clean_text.splitlines(), start=1):
+        for m in MD_LINK_RE.finditer(line):
+            raw_target = m.group(2).strip()
+            if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target_path_str = raw_target.split("#", 1)[0]
+            if not target_path_str:
+                continue
+            resolved = (md_path.parent / target_path_str).resolve()
+            try:
+                resolved.relative_to(repo_dir)
+            except ValueError:
+                errors.append(f"{label}:{line_no}: ссылка '{raw_target}' выходит за пределы репозитория")
+                continue
+            if not resolved.exists():
+                errors.append(f"{label}:{line_no}: битая локальная ссылка '{raw_target}'")
+    return errors
+
+
+def check_practice_navigation(repo_dir: Path, card_by_id: dict[str, Path]) -> list[str]:
+    errors: list[str] = []
+    practice_readme = repo_dir / "practice" / "README.md"
+    practice_readme_text = practice_readme.read_text(encoding="utf-8") if practice_readme.exists() else ""
+
+    modules: dict[str, list[tuple[int, str, Path]]] = {}
+    for task_id, card_path in sorted(card_by_id.items()):
+        mod_num, seq_str = task_id.split("-")
+        modules.setdefault(mod_num, []).append((int(seq_str), task_id, card_path))
+
+    for mod_num, items in sorted(modules.items()):
+        items.sort()
+        mod_dir = items[0][2].parent
+        mod_rel = str(mod_dir.relative_to(repo_dir))
+        mod_readme = mod_dir / "README.md"
+        if not mod_readme.exists():
+            errors.append(f"{mod_rel}: отсутствует README.md модуля")
+        else:
+            mod_readme_link = f"{mod_dir.name}/README.md"
+            if f"({mod_readme_link})" not in practice_readme_text:
+                errors.append(f"practice/README.md: нет ссылки на модуль ({mod_readme_link})")
+            mod_readme_text = mod_readme.read_text(encoding="utf-8")
+            for _, task_id, card_path in items:
+                if f"({card_path.name})" not in mod_readme_text:
+                    errors.append(f"{mod_rel}/README.md: нет ссылки на карточку {task_id} ({card_path.name})")
+
+        for idx, (_, task_id, card_path) in enumerate(items):
+            rel = str(card_path.relative_to(repo_dir))
+            footer = card_path.read_text(encoding="utf-8").strip().splitlines()[-1]
+            if idx > 0:
+                prev_id, prev_path = items[idx - 1][1], items[idx - 1][2]
+                expected_prev = f"[<- {prev_id}]({prev_path.name})"
+                if expected_prev not in footer:
+                    errors.append(f"{rel}: в нижней навигации ожидается '{expected_prev}'")
+            if idx + 1 < len(items):
+                next_id, next_path = items[idx + 1][1], items[idx + 1][2]
+                expected_next = f"[{next_id} ->]({next_path.name})"
+                if expected_next not in footer:
+                    errors.append(f"{rel}: в нижней навигации ожидается '{expected_next}'")
+
+    # Проверка кольца горизонтальных слоев на карточках -04 и -08 для стандартных модулей из 12 задач
+    layered_mods = [
+        mod_num
+        for mod_num, items in sorted(modules.items())
+        if [seq for seq, _, _ in items] == list(range(1, 13))
+    ]
+    for idx, mod_num in enumerate(layered_mods):
+        is_last = idx + 1 == len(layered_mods)
+        next_mod = layered_mods[0] if is_last else layered_mods[idx + 1]
+        transitions = [
+            (f"{mod_num}-04", f"{next_mod}-05" if is_last else f"{next_mod}-01"),
+            (f"{mod_num}-08", f"{next_mod}-09" if is_last else f"{next_mod}-05"),
+        ]
+        for src_id, dst_id in transitions:
+            src_path = card_by_id[src_id]
+            dst_path = card_by_id[dst_id]
+            rel_target = os.path.relpath(dst_path, start=src_path.parent).replace(os.sep, "/")
+            expected_layer = f"[По слоям: {dst_id} ->]({rel_target})"
+            footer = src_path.read_text(encoding="utf-8").strip().splitlines()[-1]
+            if expected_layer not in footer:
+                src_rel = str(src_path.relative_to(repo_dir))
+                errors.append(f"{src_rel}: ожидается ссылка перехода по слоям '{expected_layer}'")
+
+    return errors
 
 
 def check_text_hygiene(text: str, label: str) -> list[str]:
@@ -181,7 +282,9 @@ def main() -> int:
     )
     for md_file in md_files:
         rel = str(md_file.relative_to(repo_dir))
-        errors.extend(check_text_hygiene(md_file.read_text(encoding="utf-8"), rel))
+        md_text = md_file.read_text(encoding="utf-8")
+        errors.extend(check_text_hygiene(md_text, rel))
+        errors.extend(check_markdown_links(md_file, md_text, repo_dir, rel))
 
     card_files = sorted(
         p for p in (repo_dir / "practice").glob("*/*.md")
@@ -191,6 +294,7 @@ def main() -> int:
         errors.append("Не найдено ни одной карточки задачи в practice/*/*.md")
 
     seen_ids: dict[str, str] = {}
+    card_by_id: dict[str, Path] = {}
     pid = os.getpid()
     for card_path in card_files:
         rel = str(card_path.relative_to(repo_dir))
@@ -205,6 +309,7 @@ def main() -> int:
             errors.append(f"{rel}: дублируется код задачи {task_id} (уже есть в {seen_ids[task_id]})")
             continue
         seen_ids[task_id] = rel
+        card_by_id[task_id] = card_path
 
         if not card_path.name.startswith(f"{task_id}-"):
             errors.append(f"{rel}: имя файла должно начинаться с '{task_id}-'")
@@ -260,6 +365,9 @@ def main() -> int:
                     f"{rel}: таблица 'Ожидаемый результат' расходится с выводом PostgreSQL.\n"
                     f"--- В файле ---\n{current_table}\n--- PostgreSQL ---\n{actual_table}"
                 )
+
+    if card_by_id:
+        errors.extend(check_practice_navigation(repo_dir, card_by_id))
 
     if use_solutions:
         orphan_sols = sorted(set(solutions.keys()) - set(seen_ids.keys()))

@@ -59,4 +59,4 @@ VALUES
 
 ---
 
-[<- 04-07](04-07-orderbook-three-price-levels.md) | [Оглавление модуля](README.md) | [04-09 ->](04-09-fx-settlement-forward-fill.md) | [По слоям: 01-09 ->](../01-joins-grain-and-nulls/01-09-marts-mandatory-dq-checks.md)
+[<- 04-07](04-07-orderbook-three-price-levels.md) | [Оглавление модуля](README.md) | [04-09 ->](04-09-fx-settlement-forward-fill.md) | [По слоям: 05-05 ->](../05-sessions-and-gaps-islands/05-05-campaign-attribution-session-split.md)

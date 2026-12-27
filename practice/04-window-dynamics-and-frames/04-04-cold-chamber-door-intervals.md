@@ -56,4 +56,4 @@ VALUES
 
 ---
 
-[<- 04-03](04-03-cdn-edge-rolling-latency.md) | [Оглавление модуля](README.md) | [04-05 ->](04-05-antifraud-rolling-24h-velocity.md) | [По слоям: 01-05 ->](../01-joins-grain-and-nulls/01-05-invoice-items-and-tranches.md)
+[<- 04-03](04-03-cdn-edge-rolling-latency.md) | [Оглавление модуля](README.md) | [04-05 ->](04-05-antifraud-rolling-24h-velocity.md) | [По слоям: 05-01 ->](../05-sessions-and-gaps-islands/05-01-web-clickstream-timeout-sessions.md)

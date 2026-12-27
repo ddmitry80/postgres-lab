@@ -69,4 +69,4 @@ VALUES
 
 ---
 
-[<- 05-07](05-07-callcenter-operator-status-islands.md) | [Оглавление модуля](README.md) | [05-09 ->](05-09-streaming-peak-concurrent-viewers.md) | [По слоям: 01-09 ->](../01-joins-grain-and-nulls/01-09-marts-mandatory-dq-checks.md)
+[<- 05-07](05-07-callcenter-operator-status-islands.md) | [Оглавление модуля](README.md) | [05-09 ->](05-09-streaming-peak-concurrent-viewers.md) | [По слоям: 06-05 ->](../06-scd2-intervals-and-asof/06-05-scd2-broken-timeline-audit.md)

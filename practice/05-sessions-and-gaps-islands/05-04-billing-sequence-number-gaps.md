@@ -55,4 +55,4 @@ VALUES
 
 ---
 
-[<- 05-03](05-03-replication-slot-lag-incidents.md) | [Оглавление модуля](README.md) | [05-05 ->](05-05-campaign-attribution-session-split.md) | [По слоям: 01-05 ->](../01-joins-grain-and-nulls/01-05-invoice-items-and-tranches.md)
+[<- 05-03](05-03-replication-slot-lag-incidents.md) | [Оглавление модуля](README.md) | [05-05 ->](05-05-campaign-attribution-session-split.md) | [По слоям: 06-01 ->](../06-scd2-intervals-and-asof/06-01-historical-department-payroll-scd2.md)

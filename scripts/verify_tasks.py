@@ -395,11 +395,19 @@ def main() -> int:
         if not card_path.name.startswith(f"{task_id}-"):
             errors.append(f"{rel}: имя файла должно начинаться с '{task_id}-'")
 
-        sql_m = SQL_BLOCK_RE.search(text)
-        if not sql_m:
+        sql_blocks = SQL_BLOCK_RE.findall(text)
+        if not sql_blocks:
             errors.append(f"{rel}: отсутствует блок ```sql ... ```")
             continue
-        ddl_sql = sql_m.group(1)
+        is_review = task_id.startswith("08-")
+        expected_sql_blocks = 2 if is_review else 1
+        if len(sql_blocks) != expected_sql_blocks:
+            errors.append(
+                f"{rel}: ожидается SQL-блоков: {expected_sql_blocks}, найдено: {len(sql_blocks)}"
+            )
+            continue
+        ddl_sql = sql_blocks[0]
+        intern_sql = sql_blocks[1] if is_review else None
 
         if is_qpt:
             m_forbid = READONLY_FORBIDDEN_SQL_RE.search(ddl_sql)
@@ -410,11 +418,19 @@ def main() -> int:
         elif "DROP TABLE IF EXISTS" not in ddl_sql.upper() or "CASCADE" not in ddl_sql.upper():
             errors.append(f"{rel}: SQL-блок должен содержать DROP TABLE IF EXISTS ... CASCADE")
 
-        for ln, sql_line in enumerate(ddl_sql.splitlines(), start=1):
-            if len(sql_line) > args.max_sql_width:
+        if intern_sql is not None:
+            m_forbid_intern = READONLY_FORBIDDEN_SQL_RE.search(intern_sql)
+            if m_forbid_intern:
                 errors.append(
-                    f"{rel}: строка {ln} в SQL длиннее {args.max_sql_width} символов ({len(sql_line)}): {sql_line}"
+                    f"{rel}: блок запроса стажера должен содержать только SELECT (найдено '{m_forbid_intern.group(1)}')"
                 )
+
+        for blk_idx, sql_blk in enumerate(sql_blocks, start=1):
+            for ln, sql_line in enumerate(sql_blk.splitlines(), start=1):
+                if len(sql_line) > args.max_sql_width:
+                    errors.append(
+                        f"{rel}: блок SQL #{blk_idx}, строка {ln} длиннее {args.max_sql_width} символов ({len(sql_line)}): {sql_line}"
+                    )
 
         res_m = RESULT_BLOCK_RE.search(text)
         if not res_m:
@@ -463,10 +479,26 @@ def main() -> int:
             schema_name = f"_verify_{task_id.replace('-', '_')}_{pid}"
             try:
                 actual_table = run_in_postgres(repo_dir, ddl_sql, query_sql, schema_name)
+                intern_table = (
+                    run_in_postgres(repo_dir, ddl_sql, intern_sql, f"{schema_name}_intern")
+                    if intern_sql is not None
+                    else None
+                )
             except RuntimeError as exc:
                 errors.append(f"{rel}: {exc}")
                 continue
             should_compare_result = query_sql is not None
+            if intern_table is not None:
+                ref_table = (
+                    actual_table
+                    if query_sql is not None
+                    else "\n".join(line.rstrip() for line in res_m.group(2).splitlines())
+                )
+                if intern_table == ref_table:
+                    errors.append(
+                        f"{rel}: запрос стажера выдал эталонный результат (баг не проявляется на данных карточки)"
+                    )
+                    continue
 
         if should_compare_result:
             if len(actual_table.splitlines()) < 3:

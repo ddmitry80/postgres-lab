@@ -73,4 +73,4 @@ VALUES
 
 ---
 
-[<- 07-03](07-03-webhook-payment-jsonb-staging.md) | [Оглавление модуля](README.md) | [07-05 ->](07-05-coworking-subscription-daily-active-headcount.md) | [По слоям: 01-05 ->](../01-joins-grain-and-nulls/01-05-invoice-items-and-tranches.md)
+[<- 07-03](07-03-webhook-payment-jsonb-staging.md) | [Оглавление модуля](README.md) | [07-05 ->](07-05-coworking-subscription-daily-active-headcount.md) | [По слоям: 08-01 ->](../08-query-review-and-refactoring/08-01-push-campaign-opens-review.md)

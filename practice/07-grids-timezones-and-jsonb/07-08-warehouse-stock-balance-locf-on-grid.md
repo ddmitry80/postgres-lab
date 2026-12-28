@@ -91,4 +91,4 @@ VALUES
 
 ---
 
-[<- 07-07](07-07-kafka-iot-jsonb-batch-dedup-and-quarantine.md) | [Оглавление модуля](README.md) | [07-09 ->](07-09-support-sla-business-hours-across-timezones.md) | [По слоям: 01-09 ->](../01-joins-grain-and-nulls/01-09-marts-mandatory-dq-checks.md)
+[<- 07-07](07-07-kafka-iot-jsonb-batch-dedup-and-quarantine.md) | [Оглавление модуля](README.md) | [07-09 ->](07-09-support-sla-business-hours-across-timezones.md) | [По слоям: 08-05 ->](../08-query-review-and-refactoring/08-05-orders-customer-segment-scd2-review.md)

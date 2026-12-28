@@ -86,4 +86,4 @@ VALUES
 
 ---
 
-[<- 06-07](06-07-marketplace-promo-price-asof-ttl.md) | [Оглавление модуля](README.md) | [06-09 ->](06-09-pro-rata-daily-billing-across-scd2-changes.md) | [По слоям: 01-09 ->](../01-joins-grain-and-nulls/01-09-marts-mandatory-dq-checks.md)
+[<- 06-07](06-07-marketplace-promo-price-asof-ttl.md) | [Оглавление модуля](README.md) | [06-09 ->](06-09-pro-rata-daily-billing-across-scd2-changes.md) | [По слоям: 07-05 ->](../07-grids-timezones-and-jsonb/07-05-coworking-subscription-daily-active-headcount.md)

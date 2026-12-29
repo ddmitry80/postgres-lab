@@ -77,4 +77,4 @@ VALUES
 
 ---
 
-[<- 06-03](06-03-point-in-time-loan-portfolio-snapshot.md) | [Оглавление модуля](README.md) | [06-05 ->](06-05-scd2-broken-timeline-audit.md) | [По слоям: 01-05 ->](../01-joins-grain-and-nulls/01-05-invoice-items-and-tranches.md)
+[<- 06-03](06-03-point-in-time-loan-portfolio-snapshot.md) | [Оглавление модуля](README.md) | [06-05 ->](06-05-scd2-broken-timeline-audit.md) | [По слоям: 07-01 ->](../07-grids-timezones-and-jsonb/07-01-api-gateway-hourly-zero-fill.md)
